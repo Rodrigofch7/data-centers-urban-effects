@@ -1,5 +1,5 @@
 ## 🚀 Live Dashboard
-**[View Interactive Dashboard →](https://rodrigofrancac.shinyapps.io/project-datacenter-urban-effects/)**
+**[View Interactive Dashboard →](https://rodrigofch7.github.io/data-centers/)**
 
 # Data Centers Next Door: How Cloud Infrastructure Shapes Housing and Local Resource Costs.
 
