@@ -24,7 +24,11 @@ def process_zillow_yearly(df):
     df_long["Year"] = df_long["Date_Str"].str.lstrip("X").str.split(".").str[0]
     df_long["Estimate"] = pd.to_numeric(df_long["Estimate"], errors="coerce")
 
-    yearly_grouped = df_long.groupby(metadata_cols + ["Year"])["Estimate"].mean().reset_index()
+    # dropna=False keeps ZIP codes whose City or Metro field is blank in the Zillow file;
+    # without it they lose every yearly value.
+    yearly_grouped = (
+        df_long.groupby(metadata_cols + ["Year"], dropna=False)["Estimate"].mean().reset_index()
+    )
 
     final_df = yearly_grouped.pivot(
         index=metadata_cols, columns="Year", values="Estimate"
