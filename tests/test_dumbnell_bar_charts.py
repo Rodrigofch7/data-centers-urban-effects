@@ -2,14 +2,14 @@ import pandas as pd
 import altair as alt
 
 from data_centers_next_door.data_visualizations.hp_hc_dumbnell_plots import (
-    dumbbell_plot,
+    housing_costs_dumbbell,
     housing_price_dumbbell,
 )
 
 from data_centers_next_door.data_visualizations.impact_score_bar_chart import impactscore_barchart
 
 
-def main():
+def test_dumbbell_and_impact_charts():
     df = pd.read_csv("data/chicago_data_centers_final.csv")
 
     df2 = pd.read_csv("data/chicago_data_centers_impact_scores.csv")
@@ -18,7 +18,7 @@ def main():
 
     housing_price_plot = housing_price_dumbbell(df)
 
-    assert isinstance(housing_price_plot, alt.Chart)
+    assert isinstance(housing_price_plot, (alt.Chart, alt.LayerChart))
 
     row = df[df["DataCenter_Code"] == "DC01"].iloc[0]
 
@@ -31,8 +31,8 @@ def main():
 
     # Testing housing costs dumbbell plot:
 
-    costs_plot = dumbbell_plot(df)
-    assert isinstance(costs_plot, alt.Chart)
+    costs_plot = housing_costs_dumbbell(df)
+    assert isinstance(costs_plot, (alt.Chart, alt.LayerChart))
 
     row = df[df["DataCenter_Code"] == "DC01"].iloc[0]
 
@@ -48,10 +48,7 @@ def main():
     assert isinstance(impact_barchart, alt.Chart)
 
     impact_row = df2[df2["DataCenter_Code"] == "DC01"].iloc[0]
-    impact_value = impact_row["Impact_Score"]
+    impact_value = impact_row["impact_score"]
 
     assert pd.notna(impact_value)
 
-
-if __name__ == "__main__":
-    main()

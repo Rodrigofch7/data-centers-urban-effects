@@ -10,6 +10,9 @@ from data_centers_next_door.hc_and_utility_scores.cleaning_utilities import (
 
 @pytest.fixture
 def loading_data():
+    # Built by cleaning_utilities.py from NHGIS extracts, which are not in the repository.
+    if not Path("data/clean_elecwater_hc_scores/elec_water_cleaned.csv").exists():
+        pytest.skip("cleaned NHGIS files not built (see the README)")
     elec_water = pd.read_csv(
         Path("data/clean_elecwater_hc_scores/elec_water_cleaned.csv"), dtype={"ZCTA5A": str}
     )

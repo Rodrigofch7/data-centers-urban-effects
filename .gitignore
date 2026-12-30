@@ -26,3 +26,10 @@ env/
 .DS_Store
 Thumbs.db
 *:Zone.Identifier
+
+# NHGIS extracts: the NHGIS terms do not allow redistribution, so each user downloads
+# their own (see "Data" in the README). Files that reshape the raw counts stay local too.
+data/energy and water data/
+data/hhc/
+data/clean_elecwater_hc_scores/elec_water_cleaned.csv
+data/clean_elecwater_hc_scores/monthHHC_cleaned.csv

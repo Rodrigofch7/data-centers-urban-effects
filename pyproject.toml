@@ -40,6 +40,10 @@ dev = [
     "ruff>=0.14.10",
     "faker>=40.5.1",
 ]
+geocode = [
+    "geopy>=2.5.0",
+    "tqdm>=4.70.2",
+]
 
 [tool.ruff]
 line-length = 100
