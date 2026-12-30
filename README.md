@@ -1,201 +1,174 @@
-## 🚀 Live Dashboard
-**[View Interactive Dashboard →](https://rodrigofch7.github.io/data-centers/)**
+# Data Centers Next Door
 
-# Data Centers Next Door: How Cloud Infrastructure Shapes Housing and Local Resource Costs.
+Where data centers have opened in the Chicago metro area, and what home values and household utility bills
+look like in the ZIP codes around them. A course project for CAPP 30122 at the University of Chicago,
+Winter 2026, by Logan Burton, Rodrigo França Chaves, Sinan Grehan and Carlos Eduardo Vargas.
 
-> A computational and data-driven analysis of the impact of cloud infrastructure development on housing prices and costs in Chicago.
+**Dashboard: [rodrigofch7.github.io/data-centers](https://rodrigofch7.github.io/data-centers/)**
 
+[![The dashboard's map: ZIP codes shaded by the share of households with electricity bills of $150 or more a month, with data center markers and an aerial view of one facility](images/dashboard.jpg)](https://rodrigofch7.github.io/data-centers/)
 
-## Table of Contents
+The dashboard is a static page that rebuilds its measures from the raw sources (see
+[Known data issues](#known-data-issues)). The original Shiny dashboard in `shiny_app/` still runs at
+[rodrigofrancac.shinyapps.io/project-datacenter-urban-effects](https://rodrigofrancac.shinyapps.io/project-datacenter-urban-effects/).
 
-- [Overview](#overview)
-- [Features](#features)
-- [Data Sources](#data-sources)
-- [Data Processing & Reconcilitation](#data-processing-&-reconcilitation)
-- [Data Analysis](#data-analysis)
-- [Getting Started](#getting-started)
-- [Run the Dashboard Locally](#run-the-dashboard-locally)
-- [Contributing](#contributing)
-- [License](#license)
-- [Contact](#contact)
+**The analysis is descriptive.** It compares the ZIP codes where data centers opened with the rest of the metro
+area. It has no design that would separate an effect of a data center from what was already happening in those
+ZIP codes, so none of its comparisons should be read as causal.
 
----
+## What is in the data
 
-## Overview
+- **Facilities.** We scraped Data Center Map's Chicago listings: 186 distinct listings at 123 street addresses.
+  The team then matched facilities by hand to the first operation permit for their backup generators, from
+  Business Insider's permit-based map, and found a permit for **45 facilities**, issued between 2000 and 2024.
+  44 of the 45 come from the scrape; DC26 does not (see below).
+- **Where they are.** The 45 sit at 44 addresses in 22 ZIP codes. Only 9 are in City of Chicago ZIP codes; 14 are
+  in a single suburban ZIP code, 60007 (Elk Grove Village). By county: Cook 32, DuPage 10, Lake 2, DeKalb 1.
+  Facilities are placed by ZIP code, not by street address.
+- **Study area.** 660 ZIP codes in and around the metro area. Zillow assigns 380 of them to the
+  Chicago-Naperville-Elgin metro area, and those 380 are the benchmark for every metro comparison. Zillow's
+  metro field is not a Census metropolitan area definition.
 
-This project investigates the relationship between large-scale cloud infrastructure development and housing price dynamics in Chicago between 2000 and 2025. Specifically, we analyze whether the construction and operation of data centers are associated with measurable changes in local housing costs.
+## Data sources
 
-We collected and cleaned data center location data and constructed a curated dataset of confirmed facilities with a first_permit variable approximating when each data center began development or operations. We then integrate this dataset with historical housing price data at the ZIP code level to explore spatial and temporal patterns.
+| Source | What it provides | In this repository |
+|---|---|---|
+| [Data Center Map](https://www.datacentermap.com/usa/illinois/chicago/) | Facility listings, scraped | Yes, the scraped CSVs |
+| [Business Insider data center map](https://www.businessinsider.com/data-center-locations-us-map-ai-boom-2025-9) | Air permits for backup generators, used for each facility's first operation permit year | Yes, the hand-made match file |
+| [Zillow Research](https://www.zillow.com/research/data/) | Zillow Home Value Index by ZIP code, monthly from January 2000 to January 2026, averaged by calendar year | Yes |
+| [IPUMS NHGIS](https://www.nhgis.org/) | ACS 5-year ZCTA tables: B25132 (monthly electricity costs) and B25134 (annual water and sewer costs) for 2017–2021 to 2020–2024; B25104 (monthly housing costs) for 2007–2011 to 2020–2024 | **No.** The NHGIS terms do not allow redistribution; see below |
+| [Census Bureau API](https://www.census.gov/data/developers.html) | ACS 2018–2022 5-year estimates for the Shiny dashboard: population, income, tenure, broadband, poverty, unemployment | Fetched at run time |
+| [Census TIGER/Line](https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html) | 2020 ZCTA polygons and land areas for the study area | Yes, `data/spatial_data/cities/ChicagoMetroArea.parquet` |
 
-The project combines data cleaning, record linkage, and geospatial visualization techniques to generate an index trend, heat map, and other visual tools that help describe potential correlations between data center expansion and housing price changes. Our goal is not to claim causation, but to provide a data-driven foundation for understanding how digital infrastructure may interact with urban housing markets.
+Three inputs were prepared outside the repository's Python code: the ZIP code list
+(`data/chicago_metro_zips.csv`), the study area polygons (`ChicagoMetroArea.parquet`) and the Zillow extract
+joined to them (`zillow_chicago_metro_region.csv`).
 
----
+### Getting the NHGIS extracts
 
-## Features
+Create a free account at [nhgis.org](https://www.nhgis.org/) and request two extracts at the
+5-digit ZIP Code Tabulation Area level:
 
-- **Data Cleaning & Deduplication** — Consolidates and cleans raw data center and housing records, removing duplicates and unmatched entries.
-- **Chicago-Focused Dataset** — Filters national data to construct a curated dataset of confirmed Chicago data centers and housing prices.
-- **First Permit Construction** — Builds a first_permit variable to approximate when each data center began development or operations.
-- **Housing Market and Utility Data Integration** — Merges data center data with ZIP code–level housing price data and utility/household cost data (2000–2025).
-- **Spatial & Temporal Visualization** — Generates trend index, heat map, and other visualizations to explore correlations between infrastructure expansion and housing prices.
+1. **Utility bills**, into `data/energy and water data/`: tables B25132 and B25134 from the ACS 5-year datasets
+   2017–2021, 2018–2022, 2019–2023 and 2020–2024.
+2. **Housing costs**, into `data/hhc/`: table B25104 from every ACS 5-year dataset from 2007–2011 to 2020–2024
+   (14 datasets).
 
----
+NHGIS numbers extracts per account, so rename the files to the names the scripts read (listed in
+`processing_water_energy.py` and `cleaning_utilities.py`, for example `nhgis0003_ds273_20245_zcta.csv`).
 
-## Data Sources
+Cite NHGIS as: Jonathan Schroeder, David Van Riper, Steven Manson, Katherine Knowles, Tracy Kugler, Finn Roberts,
+and Steven Ruggles. *IPUMS National Historical Geographic Information System: Version 20.0* [dataset].
+Minneapolis, MN: IPUMS. 2025. [doi.org/10.18128/D050.V20.0](http://doi.org/10.18128/D050.V20.0)
 
-| Source | Description |
-|---|---|
-| [Data Center Map](https://www.datacentermap.com/usa/illinois/chicago/) | A publicly accessible directory of data center facilities in the Chicago metropolitan area, listing sites with basic location and provider information. Aggregates facility listings from operators and external sources to map the presence and distribution of data infrastructure across the region. |
-| [Business Insider](https://www.businessinsider.com/data-center-locations-us-map-ai-boom-2025-9) | Investigative dataset mapping U.S. data centers by linking public air-permit filings for backup generators to facility operators. Used in this project as the primary source for first operation permit dates assigned to each data center. |
-| [Zillow Research](https://www.zillow.com/research/data/) | Zillow's public research portal, providing historical home value estimates at the ZIP code level. Used to measure housing price trends before and after data center permitting dates. |
-| [IPUMS NHGIS](https://www.nhgis.org/) | The National Historical Geographic Information System, maintained by IPUMS, provides free access to U.S. census summary statistics and GIS boundary files across time. Used to obtain geographic, demographic, utility, and household cost burden data at the ZIP code and tract level for the Chicago metro area. |
-| [U.S. Census Bureau API](https://www.census.gov/data/developers/data-sets.html) | The official Census Bureau developer API, used to retrieve American Community Survey (ACS) estimates — including demographic, economic, and housing characteristics — at the ZIP Code Tabulation Area (ZCTA) level. |
-| [TIGRIS (R package)](https://github.com/walkerke/tigris) | An R package providing programmatic access to U.S. Census Bureau TIGER/Line shapefiles, including boundaries for ZCTAs, counties, and other geographies. Used to retrieve spatial boundary files for mapping and spatial joins. |
+## Setup
 
----
-
-## Data Processing & Reconciliation
-
-This project integrates infrastructure, housing, and demographic data from multiple sources. Data center locations were scraped and geocoded for spatial analysis. Housing price data (Zillow) was aggregated from monthly to annual values to align with socioeconomic indicators retrieved via the Census API (ACS 5-year estimates). Utility and housing cost consumer expenditure data were downloaded from IPUMS NHGIS database. All datasets were reconciled using geographic identifiers (ZIP codes and Census tracts) to enable spatial and temporal analysis.
-
-**Data Cleaning and Merging**
-
-The script `chicago_dc_clean_merge.py` implements the data preparation pipeline used to build the final dataset for the analysis. First, the scraped data center dataset is cleaned by filtering for Chicago locations, standardizing street addresses, and removing duplicate entries so that each facility appears only once. The housing dataset linked to data centers is then cleaned by selecting the relevant variables, renaming columns for clarity, and generating a unique identifier (`DataCenter_Code`) for each facility.
-
-The pipeline also processes housing cost score data by filtering it to the ZIP codes associated with the data centers and keeping the variables needed for the analysis. Finally, the housing cost dataset is merged with the cleaned data center dataset, retrieving the housing cost score for the year before and after each facility’s permit. These values are stored as `HC_Score_Before` and `HC_Score_After`, producing the final dataset used for analysis and visualization.
-
-**Utility and Household Cost Cleaning**
-
-The raw data for both were separate 5-year ACS estimates, meaning each csv was for data sampled over a 5-year period. For utility (electricity and water/sewage data), this only ranges from 2017-2021 to 2020-2024 5 year periods. Household cost data was included as an alternative data source because it ranges back to the 2007-2011 5-year period, and captures utility costs among other costs. According to the ACS 2024 [subject definitions](https://www2.census.gov/programs-surveys/acs/tech_docs/subject_definitions/2024_ACSSubjectDefinitions.pdf), "selected monthly owner costs are the sum of payments for mortgages, deeds of trust, contracts to purchase, or similar debts on the property (including payments for the first mortgage, second mortgages, home equity loans, and other junior mortgages); real estate taxes; fire, hazard, and flood insurance on the property; utilities (electricity, gas, and water and sewer); and fuels (oil, coal, kerosene, wood, etc.). It also includes, where appropriate, the monthly homeowners association (HOA) fee and/or condominium fee (Question 16) and mobile home costs (Question 24) (personal property
-taxes, site rent, registration fees, and license fees)." 
-
-The raw data sources take the form of price ranges/buckets (e.g. for a given zip code in a 5-year period, 50 people paid between \$0-50 for electricity, 20 paid \$50-100, and so on). This is the case for electricity, water/sewage, and household cost data. In order to numerically quantify the typical expenditure for these variables for a zip code in a 5-year period, a score was constructed by factorizing each bucket into a number. For example, 1 was assigned to \$0-50, 2 was assigned to \$50-100, up to how ever many buckets there were. Importantly, these price ranges are not the same between variables. This means that water/sewage had different price ranges (\$0-100, \$100-200, and so on) than electricity or household costs. After buckets were factorized to numbers, each zip code was assigned a score based on the weighted sum of each factor, as shown by the formula below:
-
-$$
-score_{zip,t} = \sum_{i=0}^Ni\frac{n_i}{n_{total}} = 1*\frac{n_1}{n_{total}}+2*\frac{n_2}{n_{total}}+\dots
-$$
-
-where $n_i$ represents the number of respondents for the ith bucket. So $n_1$ would be the number of people who indicated that they pay between \$ 0-50, and $\frac{n_1}{n_{total}}$ is the proportion of all respondents who indicated so. This scoring method was applied to electricity data, water/sewage data, and household cost data to get electricity cost scores, water/sewage cost scores, and household cost scores across all zip codes in all 5-year periods available.
-
----
-
-## Data Analysis
-
-We implement a composite index based the changes in housing prices and household costs (e.g. electricity and ultility costs) pre- and post-data center's first permitting. The allows us to see the relative impact of the data center on the neighborhood for a specfic timeframe.  
-
-The calculation of the index begins with the assignment of a standardized score based on decile-based rankings using empirical quantiles. Each data center is assigned to one of ten equally sized bins, with lower deciles corresponding lower scores and higher deciles corresponding to higher scores. 
-
-As an alternative specification, we also implement a z-score normalization approach, which standardizes variables by centering them around the mean and scaling by their standard deviation. This allows comparison across variables with different units of measurement and captures relative deviations rather than rank positions.
-
-A higher index score suggests that the data center had more of a costly impact on housing prices and household expenses (and vice versa for a lower index score). Please note that the implementation of these indices are not causal in nature, but rather aim to capture assocations between data centers and housing costs/prices in an easier to digest manner. For a more causal analysis, we suggest a Differences-in-Differences regression model.   
-
-For full technical documentation and mathematical formulation, see data_centers_next_door/data_analysis/DataMethodology.md.
-
----
-
-## Getting Started
-
-### Prerequisites
-
-Before running the project, make sure you have:
-
-- Python 3.10+
-- git uv package manager
-- Git
-- R (for spatial processing scripts)
-
-### General installation
+Requires Python 3.13 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-# Clone the repository
-git clone https://github.com/<YOUR-USERNAME>/project-datacenter-urban-effects.git
-
-# Navigate into the project
-cd project-datacenter-urban-effects
+git clone https://github.com/Rodrigofch7/data-centers-urban-effects.git
+cd data-centers-urban-effects
+uv sync                     # add --extra geocode to rerun the geocoders
 ```
 
-### Install Python dependencies
+`preparing_data_for_dashboard.py` needs a Census API key
+([free sign-up](https://api.census.gov/data/key_signup.html)) in a `.env` file at the repository root:
 
-Using uv:
-
-```bash
-uv sync
+```
+CENSUS_API_KEY=your_key_here
 ```
 
-### Configuration
+Run every script from the repository root, since several use paths relative to it, as
+`uv run python -m data_centers_next_door.<folder>.<script>`.
 
-1. Ensure all required datasets are located in the data/ directory.
-2. Verify file paths inside Python scripts (e.g., data/top_us_cities_datacenters.csv) match your local structure.
+## Pipeline
 
----
+Steps marked *manual* have no script.
 
-## Run the Dashboard Locally
+| Step | Script or file | Writes |
+|---|---|---|
+| 1. Scrape listings | `webscrapping/webscrapping_data_centers.py`, `webscrapping_data_centers_chicago_metro_region.py` | `top_us_cities_datacenters.csv`, `il_in_wi_datacenters.csv` |
+| 2. Geocode (optional) | `geocoding/geocoding.py`, `geocoding_chicago_metro_area.py` | shapefiles in `data/spatial_data/centers/` |
+| 3. Deduplicate Chicago listings by street address | `data_preparation/chicago_dc_clean_merge.py` | `data/chicago_data_centers.csv` (124 rows) |
+| 4. *Manual:* match facilities to first operation permits | | `chicago_data_centers_match (first_permit).csv` |
+| 5. Yearly home values | `data_preparation/zillow_data.py` | `zillow_yearly_estimates_chicago_metro.csv` |
+| 6. Join facilities to home values | `data_preparation/datacenters_housing_merge.py` | `datacenters_housing_merged.csv` |
+| 7. Utility bill counts, wide by ZIP code | `data_preparation/processing_water_energy.py` | `nhgis_energy_water_wide.csv` |
+| 8. Utility and housing cost scores | `hc_and_utility_scores/cleaning_utilities.py` | files in `data/clean_elecwater_hc_scores/` |
+| 9. Facility table with before and after values | `data_preparation/chicago_dc_clean_merge.py` | `data/chicago_data_centers_final.csv` |
+| 10. *Manual:* changes before and after | | `data/chicago_data_centers_final_w_changes.csv` |
+| 11. Impact index | `data_analysis/index_creation.py` | `data/chicago_data_centers_impact_scores.csv` |
+| 12. Shiny dashboard data | `data_preparation/preparing_data_for_dashboard.py` | `shiny_app/Data/Chicago.gpkg`, `ChicagoDataCenters.gpkg` |
+| 13. Charts | `data_visualizations/*.py` | `data/Visualizations/` |
 
-From the repo root:
-```bash
-uv run shiny run shiny_app.app
-```
-or
+The impact index ranks each facility's change in home value and in housing cost score into deciles and averages
+the two with equal weights; `data_analysis/DataMethodology.md` gives the formula and a z-score alternative. The
+index inherits the housing cost score problems described below.
+
+To run the Shiny dashboard locally:
+
 ```bash
 uv run shiny run shiny_app/app.py
 ```
-This launches the interactive visualization environment.
 
----
-## Contributing
+## Tests
 
-We welcome contributions that expand and strengthen this project beyond the course timeline.
+```bash
+uv run pytest
+```
 
-If you’re interested in contributing, please review the guidelines in CONTRIBUTING.md￼before submitting changes.
+Tests that read the cleaned NHGIS files skip when those files have not been built.
 
-**Areas Where We Need Help**
+## Known data issues
 
-1. Expanding Data Center Coverage:
-- Identifying additional data centers in Chicagoland and Illinois.
-- Identifying / Verifying operational start dates.
-- Cross-referencing facilities across multiple public and private sources.
-	
-2.	Infrastructure Cost Data:
-- Collecting historical and current data on:
-    Electricity prices
-    Water usage and water costs
-- Linking infrastructure demand to local resource pricing.
+**Fixed (30 December 2026).** `zillow_data.py` dropped every ZIP code whose City or Metro field is blank in the
+Zillow file, so 43 ZIP codes had no yearly values and four were missing from the metro benchmark (376 instead of
+380). None of the 45 facility ZIP codes was affected.
 
-3. Improved Record Linkage & Matching
-- Enhancing data matching methods across datasets.
+**Open, documented here and not fixed:**
 
-4.	Causal & Econometric Extensions
-- Designing quasi-experimental approaches (e.g., difference-in-differences).
-- Incorporating zoning, tax incentives, or development permits.
-	
-5.	Visualization & Dashboard Enhancements
-- Improving spatial visualizations.
-- Adding new metrics to the composite index.
-- Enhancing dashboard interactivity.
+- **Housing cost score** (`cleaning_utilities.py`). The denominator counts the total column, every bucket, the
+  "No cash rent" column and the merged "$2,000 or more" column on top of its parts, so it is about 2.1 times the
+  household count, and a higher share paying $2,000 or more can lower the score. In the 2007–2011 to 2010–2014
+  tables, which have 15 columns instead of 17, "No cash rent" is folded into "$2,000 or more". B25104 covers owners
+  and renters; an earlier version of this README quoted the definition of selected monthly owner costs, which
+  covers owners only. This affects `HC_Score_Before`, `HC_Score_After` and the impact index. The static dashboard
+  does not use the score.
+- **Manual changes file.** `chicago_data_centers_final_w_changes.csv` treats missing values as zero. DC03, DC04 and
+  DC43 have no score before the permit, yet their score change equals the score after it; DC35 has no home value
+  before, yet its home value change equals the value after it. `index_creation.py` reproduces the impact scores
+  from this file, so the Shiny dashboard's impact charts carry these errors.
+- **Shiny dashboard values.** `Chicago.gpkg` fills missing values by KNN imputation (five neighbors) and clips
+  them to the observed range. Its poverty rate divides people below the poverty line by total population rather
+  than by the population whose poverty status is determined (the B17001 universe).
+- **Utility bill shares** are shares of households billed directly for electricity or water, not of all
+  households.
+- **Facility records.** DC26 (Amazon, listed as Portage, Indiana) sits in ZIP code 60148 (Lombard, Illinois) and is
+  not in the scrape. DC17 matched a scraped row that names a different operator (KARIS Critical). The geocoded point
+  for 8080 S DuSable Lake Shore Dr falls outside its ZIP code.
 
-**How to Contribute:**
+## Repository layout
 
-1. Fork the repository.
-2. Create a new feature branch.
-3. Follow the contribution guidelines in CONTRIBUTING.md.
-4. Submit a pull request with a clear description of changes.
-5. Ensure all scripts run reproducibly before submitting.
+```
+data_centers_next_door/   the pipeline, by stage (see Pipeline)
+data/                     scraped, matched and derived data; NHGIS extracts are not committed
+shiny_app/                the original Shiny dashboard and its data
+tests/                    pytest suite
+milestones/               course milestone submissions
+images/                   README image
+```
 
----
+## Team
 
-## License
+Main contributions, from the commit history:
 
-This project is released under an open-source license. 
-See the LICENSE.md file for details.
+- **Logan Burton** ([@StLaurentMTL](https://github.com/StLaurentMTL)): the impact index and its methodology, the
+  openings-over-time chart, index tests. lburton12@uchicago.edu
+- **Rodrigo França Chaves** ([@Rodrigofch7](https://github.com/Rodrigofch7)): scraping, geocoding, Zillow and
+  ACS utility bill processing, dashboard data and the Shiny dashboard. rchaves@uchicago.edu
+- **Sinan Grehan** ([@sinangrehan](https://github.com/sinangrehan)): utility and housing cost scores, the join of
+  facilities to home values, the study area ZIP list. sinangrehan@uchicago.edu
+- **Carlos Eduardo Vargas** ([@cev2030](https://github.com/cev2030)): the permit match, the facility cleaning and
+  merge, the before and after charts. cev@uchicago.edu
 
----
-
-## Contact
-
-**Logan Burton** — [@loganburton](https://github.com/StLaurentMTL) — lburton12@uchicago.edu
-
-**Rodrigo Chaves** — [@rchaves](https://github.com/Rodrigofch7) — rchaves@uchicago.edu
-
-**Sinan Grehan** — [@sinangrehan](https://github.com/sinangrehan) — sinangrehan@uchicago.edu
-
-**Carlos Eduardo Vargas** — [@cev2030](https://github.com/cev2030) — cev@uchicago.edu
+There is no license file, so reuse of the code needs the authors' permission.
